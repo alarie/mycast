@@ -6,19 +6,35 @@
   import PlayerBar from './components/PlayerBar.svelte';
 
   const ALL = 'All';
+  const WAITING = 'Waiting';
   let section = $state(ALL);
 
-  const sections = $derived([ALL, ...new Set(articles.all.map((article) => article.section))]);
+  const waitingIds = $derived(player.waiting.map(({ id }) => id));
+  const sections = $derived([
+    ALL,
+    ...(waitingIds.length ? [WAITING] : []),
+    ...new Set(articles.all.map((article) => article.section)),
+  ]);
   // Falls back to All when a refresh removes the last article of a section.
   const active = $derived(sections.includes(section) ? section : ALL);
   const visible = $derived(
-    active === ALL ? articles.all : articles.all.filter((article) => article.section === active),
+    articles.all.filter((article) => {
+      if (active === WAITING) return waitingIds.includes(article.id);
+      return active === ALL || article.section === active;
+    }),
   );
 
   articles.refresh();
 
+  $effect(() => {
+    const timer = setInterval(() => player.checkWaiting(), 30 * 1000);
+    return () => clearInterval(timer);
+  });
+
   function onVisibility() {
-    if (document.visibilityState === 'visible') articles.refresh();
+    if (document.visibilityState !== 'visible') return;
+    articles.refresh();
+    player.checkWaiting();
   }
 </script>
 
@@ -34,7 +50,9 @@
 {#if sections.length > 2}
   <nav aria-label="Sections">
     {#each sections as name (name)}
-      <button aria-pressed={name === active} onclick={() => (section = name)}>{name}</button>
+      <button aria-pressed={name === active} onclick={() => (section = name)}>
+        {name === WAITING ? `${WAITING} (${waitingIds.length})` : name}
+      </button>
     {/each}
   </nav>
 {/if}
@@ -55,6 +73,7 @@
         <ArticleRow
           {article}
           position={player.queue.indexOf(article.id) + 1}
+          waiting={waitingIds.includes(article.id)}
           heard={player.heard.includes(article.id)}
           playing={player.started && player.queue[0] === article.id}
           ontoggle={() => player.toggle(article.id)}

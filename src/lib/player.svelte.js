@@ -2,6 +2,8 @@ import { load, save } from './storage.js';
 
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2];
 const HEARD_LIMIT = 500;
+const WAIT_CHECK_MS = 5 * 60 * 1000;
+const WAIT_LIMIT_MS = 60 * 60 * 1000;
 
 // Asks the server for an article's recording.
 async function askServer(id) {
@@ -14,6 +16,7 @@ async function askServer(id) {
 // queue[0] is the one playing. Finishing or skipping an article unticks it.
 export class Player {
   queue = $state(load('queue', []));
+  waiting = $state(load('waiting', [])); // { id, since, checked }: ticked, but no audio yet
   heard = $state(load('heard', []));
   speed = $state(load('speed', 1));
   playing = $state(false);
@@ -55,14 +58,18 @@ export class Player {
     if (this.started && this.current) known.set(this.current.id, this.current);
     this.#articles = known;
     this.#setQueue(this.queue.filter((id) => known.has(id)));
+    this.#setWaiting(this.waiting.filter(({ id }) => known.has(id)));
     for (const id of this.queue) this.#lookUp(id);
+    this.checkWaiting();
   }
 
   toggle(id) {
     this.message = '';
     if (id === this.queue[0] && this.started) this.next();
     else if (this.queue.includes(id)) this.#setQueue(this.queue.filter((queued) => queued !== id));
-    else {
+    else if (this.waiting.some((entry) => entry.id === id)) {
+      this.#setWaiting(this.waiting.filter((entry) => entry.id !== id));
+    } else {
       this.#setQueue([...this.queue, id]);
       // Now rather than at play time: iOS only continues on a locked phone if
       // the next address is known the moment an article ends.
@@ -133,35 +140,74 @@ export class Player {
     save('speed', this.speed);
   }
 
-  // Fills in the recording of a ticked article, or unticks it if it has none.
+  // Asks for an article's recording and stores it. Returns true or false for
+  // found or not, and undefined if there was no answer or one is under way.
+  async #findFor(id) {
+    if (this.#articles.get(id)?.audioUrl) return true;
+    if (this.#lookups.has(id)) return undefined;
+    this.#lookups.add(id);
+    try {
+      const found = await this.findAudio(id);
+      // Read again: a refresh may have replaced the article in the meantime.
+      const article = this.#articles.get(id);
+      if (article && found.audioUrl) Object.assign(article, found);
+      return Boolean(found.audioUrl);
+    } catch {
+      return undefined;
+    } finally {
+      this.#lookups.delete(id);
+    }
+  }
+
+  // Prepares a ticked article, or moves it to the waiting list.
   async #lookUp(id) {
     const article = this.#articles.get(id);
     if (!article || article.audioUrl || this.#lookups.has(id)) return;
-    this.#lookups.add(id);
-    let found;
-    try {
-      found = await this.findAudio(id);
-    } catch {
-      // Stays ticked; pressing play tries again.
-    }
-    this.#lookups.delete(id);
-
-    // A refresh may have replaced the article in the meantime.
-    const latest = this.#articles.get(id);
-    if (latest && found?.audioUrl) Object.assign(latest, found);
-    if (latest && found && !found.audioUrl) latest.noAudio = true;
-
-    const waiting = this.#playWhenFound && id === this.queue[0];
+    const found = await this.#findFor(id);
     if (!this.queue.includes(id)) return;
-    if (found && !found.audioUrl) {
-      if (waiting) this.#advance(true);
+
+    const playNow = this.#playWhenFound && id === this.queue[0];
+    if (found === false) {
+      if (playNow) this.#advance(true);
       else this.#setQueue(this.queue.filter((queued) => queued !== id));
-      this.message = `“${article.title}” has no audio.`;
-    } else if (waiting && found) {
+      const now = Date.now();
+      this.#setWaiting([...this.waiting, { id, since: now, checked: now }]);
+      this.message = `“${article.title}” has no audio yet. It is on the waiting list.`;
+    } else if (playNow && found) {
       this.play();
-    } else if (waiting) {
+    } else if (playNow) {
+      // Stays ticked; pressing play tries again.
       this.#playWhenFound = false;
       this.message = 'Audio could not be found. Check your connection and press play again.';
+    }
+  }
+
+  // Call often: only articles that are due are asked for. Works with stored
+  // times because iOS stops timers while the app is in the background.
+  async checkWaiting() {
+    const due = this.waiting.filter(({ checked }) => Date.now() - checked >= WAIT_CHECK_MS);
+    await Promise.all(due.map((entry) => this.#checkAgain(entry)));
+  }
+
+  async #checkAgain({ id, since }) {
+    const title = this.#articles.get(id)?.title;
+    if (!title) return; // list not loaded yet
+    const found = await this.#findFor(id);
+    // No answer: try again next time. Or it was taken off the list meanwhile.
+    if (found === undefined || !this.waiting.some((entry) => entry.id === id)) return;
+
+    const others = this.waiting.filter((entry) => entry.id !== id);
+    if (found) {
+      this.#setWaiting(others);
+      this.#setQueue([...this.queue, id]);
+      this.message = `“${title}” now has audio and was added to the end.`;
+    } else if (Date.now() - since >= WAIT_LIMIT_MS) {
+      this.#setWaiting(others);
+      this.message = `“${title}” still has no audio and was taken off the waiting list.`;
+    } else {
+      this.#setWaiting(
+        this.waiting.map((entry) => (entry.id === id ? { ...entry, checked: Date.now() } : entry)),
+      );
     }
   }
 
@@ -210,6 +256,11 @@ export class Player {
     this.time = 0;
     this.duration = 0;
     if ('mediaSession' in navigator) navigator.mediaSession.metadata = null;
+  }
+
+  #setWaiting(entries) {
+    this.waiting = entries;
+    save('waiting', entries);
   }
 
   #setQueue(ids) {

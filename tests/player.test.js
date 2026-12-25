@@ -1,4 +1,4 @@
-import { beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 class FakeAudio extends EventTarget {
   paused = true;
@@ -86,7 +86,7 @@ test('a refresh drops vanished articles but not the one playing', () => {
   expect(player.current.id).toBe('a');
 });
 
-test('looks up audio when ticked and drops articles without any', async () => {
+test('looks up audio when ticked and leaves out articles without any', async () => {
   const answers = { a: { audioUrl: 'https://x/a.mp3' }, b: { audioUrl: null }, c: { audioUrl: 'https://x/c.mp3' } };
   player.findAudio = vi.fn(async (id) => answers[id]);
   player.setArticles(['a', 'b', 'c'].map((id) => ({ id, title: id, audioUrl: null })));
@@ -109,4 +109,63 @@ test('a failed lookup keeps the article ticked and play tries again', async () =
   expect(player.queue).toEqual(['a']);
   player.play();
   await vi.waitFor(() => expect(player.playing).toBe(true));
+});
+
+describe('waiting list', () => {
+  const minutes = (n) => vi.setSystemTime(Date.now() + n * 60 * 1000);
+  const waitingIds = () => player.waiting.map(({ id }) => id);
+
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    player.findAudio = vi.fn(async (id) => ({ audioUrl: id === 'b' ? null : `https://x/${id}.mp3` }));
+    player.setArticles(['a', 'b', 'c'].map((id) => ({ id, title: id, audioUrl: null })));
+    for (const id of ['b', 'a', 'c']) player.toggle(id);
+    await vi.waitFor(() => expect(waitingIds()).toEqual(['b']));
+    player.findAudio.mockClear();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  test('asks every five minutes and adds the article to the end once it has audio', async () => {
+    player.play();
+    minutes(4);
+    await player.checkWaiting();
+    expect(player.findAudio).not.toHaveBeenCalled();
+
+    minutes(1);
+    await player.checkWaiting();
+    await player.checkWaiting(); // not due again
+    expect(player.findAudio).toHaveBeenCalledTimes(1);
+    expect(waitingIds()).toEqual(['b']);
+
+    player.findAudio.mockResolvedValue({ audioUrl: 'https://x/b.mp3' });
+    minutes(5);
+    await player.checkWaiting();
+    expect(waitingIds()).toEqual([]);
+    expect(player.queue).toEqual(['a', 'c', 'b']);
+    expect(player.audio.src).toBe('https://x/a.mp3'); // not interrupted
+  });
+
+  test('gives up after an hour, but asks one last time', async () => {
+    minutes(55);
+    await player.checkWaiting();
+    expect(waitingIds()).toEqual(['b']);
+    minutes(5);
+    await player.checkWaiting();
+    expect(player.findAudio).toHaveBeenCalledTimes(2);
+    expect(waitingIds()).toEqual([]);
+    expect(player.queue).toEqual(['a', 'c']);
+  });
+
+  test('keeps waiting while offline', async () => {
+    player.findAudio.mockRejectedValue(new Error('offline'));
+    minutes(90);
+    await player.checkWaiting();
+    expect(waitingIds()).toEqual(['b']);
+  });
+
+  test('tapping a waiting article takes it off the list', () => {
+    player.toggle('b');
+    expect(waitingIds()).toEqual([]);
+    expect(player.queue).toEqual(['a', 'c']);
+  });
 });

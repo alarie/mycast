@@ -1,7 +1,7 @@
 <script>
   import { ago, minutes } from '../lib/format.js';
 
-  let { article, position, heard, playing, ontoggle } = $props();
+  let { article, position, waiting, heard, playing, ontoggle } = $props();
   // Set by findAudio() in scripts/lib/parse.mjs. 'link' is the least certain.
   const FOUND = {
     feed: 'from the RSS feed',
@@ -13,14 +13,14 @@
 </script>
 
 <li class={{ heard, playing }}>
-  <button class="row" role="checkbox" aria-checked={ticked} onclick={ontoggle}>
+  <button class="row" role="checkbox" aria-checked={waiting ? 'mixed' : ticked} onclick={ontoggle}>
     <!-- The number is the place in the queue. -->
-    <span class={["tick", { ticked }]} aria-hidden="true">{ticked ? position : ''}</span>
+    <span class={['tick', { ticked, waiting }]} aria-hidden="true">{ticked ? position : waiting ? '…' : ''}</span>
     <span class="text">
       {#if article.kicker}<span class="kicker">{article.kicker}</span>{/if}
       <span class="title">{article.title}</span>
       <span class="meta">
-        {playing ? 'Playing · ' : heard ? 'Heard · ' : ''}{article.noAudio ? 'No audio · ' : ''}{ago(article.published)}{article.duration
+        {playing ? 'Playing · ' : heard ? 'Heard · ' : ''}{waiting ? 'Waiting for audio · ' : ''}{ago(article.published)}{article.duration
           ? ` · ${minutes(article.duration)}`
           : ''}
       </span>
@@ -60,6 +60,11 @@
     border-color: var(--accent);
     background: var(--accent);
     color: var(--on-accent);
+  }
+  .tick.waiting {
+    border-color: var(--accent);
+    border-style: dashed;
+    color: var(--accent);
   }
   .text {
     min-width: 0;

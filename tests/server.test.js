@@ -54,7 +54,7 @@ test('looks again later when an article had no audio', async () => {
   expect((await news.audio(page(2))).audioUrl).toBeNull();
   await news.audio(page(2));
   expect(load).toHaveBeenCalledTimes(2);
-  now += 16 * 60 * 1000;
+  now += 5 * 60 * 1000;
   await news.audio(page(2));
   expect(load.mock.calls.filter(([url]) => url === page(2))).toHaveLength(2);
 });

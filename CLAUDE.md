@@ -33,6 +33,12 @@ The planned move to the owner's server and the AI briefing are described in `doc
 - **GitHub Pages**: described above. To be removed once the server runs.
 `__SERVER__` tells them apart in the app.
 
+## Waiting list
+
+A ticked article without audio moves to `player.waiting`. The app asks the server again every 5
+minutes while it is open and on return to it, appends the article to the queue once it has audio, and
+gives up after an hour.
+
 ## Commands
 
 - `npm run build:server && npm start`: the server version on port 8080.

@@ -5,7 +5,9 @@ import { findAudio, parseFeed } from '../scripts/lib/parse.mjs';
 const MINUTE = 60 * 1000;
 const FEED_MS = 10 * MINUTE;
 const FEED_RETRY_MS = MINUTE;
-const NO_AUDIO_MS = 15 * MINUTE; // a recording may appear after the article
+// A recording may appear after the article. Shorter than the 5 minutes after
+// which the app asks again (WAIT_CHECK_MS in src/lib/player.svelte.js).
+const NO_AUDIO_MS = 4 * MINUTE;
 const KEEP_MS = 3 * 24 * 60 * MINUTE;
 
 export class News {
