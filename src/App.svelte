@@ -48,7 +48,7 @@
       <button class="retry" onclick={() => articles.refresh({ force: true })}>Try again</button>
     </div>
   {:else if !visible.length}
-    <p class="notice">No articles with audio right now.</p>
+    <p class="notice">No articles right now.</p>
   {:else}
     <ul>
       {#each visible as article (article.id)}

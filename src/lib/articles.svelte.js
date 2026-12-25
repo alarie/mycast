@@ -2,7 +2,10 @@ import { player } from './player.svelte.js';
 
 const STALE_MS = 5 * 60 * 1000;
 
-// The article list, as published by scripts/fetch-articles.mjs.
+// With the server, recordings are looked up when an article is ticked. GitHub
+// Pages has no server, so its list holds only articles with a known recording.
+const LIST = import.meta.env.BASE_URL + (__SERVER__ ? 'api/articles' : 'articles.json');
+
 class Articles {
   all = $state([]);
   updatedAt = $state(null);
@@ -13,10 +16,10 @@ class Articles {
     if (!force && Date.now() - this.#loadedAt < STALE_MS) return;
     if (!this.all.length) this.status = 'loading';
     try {
-      const response = await fetch(`${import.meta.env.BASE_URL}articles.json`, { cache: 'no-cache' });
+      const response = await fetch(LIST, { cache: 'no-cache' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
-      this.all = data.articles.filter((article) => article.audioUrl);
+      this.all = __SERVER__ ? data.articles : data.articles.filter((article) => article.audioUrl);
       this.updatedAt = data.updatedAt;
       this.status = 'ready';
       this.#loadedAt = Date.now();

@@ -7,11 +7,14 @@ import { VitePWA } from 'vite-plugin-pwa';
 // asset URL needs the repo name in front. In Actions the name is taken from the
 // repository itself, which means renaming the repo needs no change here.
 const repo = process.env.GITHUB_REPOSITORY?.split('/')[1] ?? 'mycast';
-const base = `/${repo}/`;
+// The Docker image serves the app at the root of its own domain, with an API.
+const server = process.env.APP_TARGET === 'server';
+const base = server ? '/' : `/${repo}/`;
 
 // The commit, never a timestamp: the site is also rebuilt just for fresh
 // articles, and a build that differs each time would trigger an app update.
 function version() {
+  if (process.env.APP_VERSION) return process.env.APP_VERSION.slice(0, 7);
   try {
     return execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] })
       .toString()
@@ -23,7 +26,7 @@ function version() {
 
 export default defineConfig({
   base,
-  define: { __APP_VERSION__: JSON.stringify(version()) },
+  define: { __APP_VERSION__: JSON.stringify(version()), __SERVER__: server },
   plugins: [
     svelte(),
     VitePWA({
@@ -52,7 +55,7 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
-            urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.endsWith('/articles.json'),
+            urlPattern: ({ url, sameOrigin }) => sameOrigin && /\/(articles\.json|api\/articles)$/.test(url.pathname),
             handler: 'NetworkFirst',
             options: { cacheName: 'articles', networkTimeoutSeconds: 5 },
           },

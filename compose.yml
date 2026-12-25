@@ -1,0 +1,7 @@
+services:
+  mycast:
+    image: ghcr.io/alarie/mycast:latest
+    restart: unless-stopped
+    ports:
+      # Only reachable on the server itself; the HTTPS proxy forwards to it.
+      - '127.0.0.1:8080:8080'

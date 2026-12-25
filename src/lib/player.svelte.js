@@ -3,6 +3,13 @@ import { load, save } from './storage.js';
 const SPEEDS = [1, 1.25, 1.5, 1.75, 2];
 const HEARD_LIMIT = 500;
 
+// Asks the server for an article's recording.
+async function askServer(id) {
+  const response = await fetch(`${import.meta.env.BASE_URL}api/audio?id=${encodeURIComponent(id)}`);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
+}
+
 // The ticked articles ARE the queue: `queue` holds their ids in tick order and
 // queue[0] is the one playing. Finishing or skipping an article unticks it.
 export class Player {
@@ -18,10 +25,13 @@ export class Player {
   #articles = $state.raw(new Map());
   #loadedId = null;
   #failures = 0;
+  #lookups = new Set();
+  #playWhenFound = false;
 
   current = $derived(this.#articles.get(this.queue[0]) ?? null);
 
-  constructor(audio) {
+  constructor(audio, findAudio = askServer) {
+    this.findAudio = findAudio;
     // One audio element for the whole session: iOS only lets an element play
     // the next article on a locked phone if a tap started that same element.
     this.audio = audio;
@@ -45,13 +55,19 @@ export class Player {
     if (this.started && this.current) known.set(this.current.id, this.current);
     this.#articles = known;
     this.#setQueue(this.queue.filter((id) => known.has(id)));
+    for (const id of this.queue) this.#lookUp(id);
   }
 
   toggle(id) {
     this.message = '';
     if (id === this.queue[0] && this.started) this.next();
     else if (this.queue.includes(id)) this.#setQueue(this.queue.filter((queued) => queued !== id));
-    else this.#setQueue([...this.queue, id]);
+    else {
+      this.#setQueue([...this.queue, id]);
+      // Now rather than at play time: iOS only continues on a locked phone if
+      // the next address is known the moment an article ends.
+      this.#lookUp(id);
+    }
   }
 
   clear() {
@@ -64,6 +80,13 @@ export class Player {
     if (!article) return;
     this.message = '';
     this.started = true;
+    if (!article.audioUrl) {
+      this.#playWhenFound = true;
+      this.message = 'Finding audio…';
+      this.#lookUp(article.id);
+      return;
+    }
+    this.#playWhenFound = false;
     if (this.#loadedId !== article.id) {
       this.#loadedId = article.id;
       this.time = 0;
@@ -81,6 +104,7 @@ export class Player {
   }
 
   pause() {
+    this.#playWhenFound = false;
     this.audio.pause();
   }
 
@@ -107,6 +131,38 @@ export class Player {
     this.audio.defaultPlaybackRate = this.speed;
     this.audio.playbackRate = this.speed;
     save('speed', this.speed);
+  }
+
+  // Fills in the recording of a ticked article, or unticks it if it has none.
+  async #lookUp(id) {
+    const article = this.#articles.get(id);
+    if (!article || article.audioUrl || this.#lookups.has(id)) return;
+    this.#lookups.add(id);
+    let found;
+    try {
+      found = await this.findAudio(id);
+    } catch {
+      // Stays ticked; pressing play tries again.
+    }
+    this.#lookups.delete(id);
+
+    // A refresh may have replaced the article in the meantime.
+    const latest = this.#articles.get(id);
+    if (latest && found?.audioUrl) Object.assign(latest, found);
+    if (latest && found && !found.audioUrl) latest.noAudio = true;
+
+    const waiting = this.#playWhenFound && id === this.queue[0];
+    if (!this.queue.includes(id)) return;
+    if (found && !found.audioUrl) {
+      if (waiting) this.#advance(true);
+      else this.#setQueue(this.queue.filter((queued) => queued !== id));
+      this.message = `“${article.title}” has no audio.`;
+    } else if (waiting && found) {
+      this.play();
+    } else if (waiting) {
+      this.#playWhenFound = false;
+      this.message = 'Audio could not be found. Check your connection and press play again.';
+    }
   }
 
   #finish() {
@@ -147,6 +203,7 @@ export class Player {
   }
 
   #stop() {
+    this.#playWhenFound = false;
     this.audio.pause();
     this.#loadedId = null;
     this.started = false;

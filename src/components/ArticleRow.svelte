@@ -20,7 +20,7 @@
       {#if article.kicker}<span class="kicker">{article.kicker}</span>{/if}
       <span class="title">{article.title}</span>
       <span class="meta">
-        {playing ? 'Playing · ' : heard ? 'Heard · ' : ''}{ago(article.published)}{article.duration
+        {playing ? 'Playing · ' : heard ? 'Heard · ' : ''}{article.noAudio ? 'No audio · ' : ''}{ago(article.published)}{article.duration
           ? ` · ${minutes(article.duration)}`
           : ''}
       </span>

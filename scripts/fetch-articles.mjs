@@ -2,6 +2,7 @@
 // recordings. Runs in GitHub Actions because browsers may not read other sites.
 // Only titles and links are stored; audio streams from the publisher.
 import { mkdir, writeFile } from 'node:fs/promises';
+import { get } from './lib/http.mjs';
 import { audioHints, findAudio, parseFeed } from './lib/parse.mjs';
 import { sources } from './sources.mjs';
 
@@ -9,15 +10,6 @@ const KEEP_MS = 3 * 24 * 60 * 60 * 1000;
 const RECHECK_MS = 6 * 60 * 60 * 1000; // a recording may appear after the article
 const MAX_ARTICLES = 200;
 const PARALLEL = 4;
-
-async function get(url) {
-  const response = await fetch(url, {
-    headers: { 'User-Agent': 'mycast (personal article reader)' },
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return response;
-}
 
 const warn = (message) => console.log(`::warning::${message.replace(/\s+/g, ' ')}`);
 

@@ -15,6 +15,8 @@ The owner works only from an iPhone, so keep explanations short and never requir
 
 | Change | File |
 | --- | --- |
+| Server: feed, audio lookup | `server/news.mjs` |
+| Server: web and API | `server/app.mjs`, `Dockerfile`, `compose.yml` |
 | News sources | `scripts/sources.mjs` |
 | Finding audio in pages | `scripts/lib/parse.mjs` |
 | Queue and playback | `src/lib/player.svelte.js` |
@@ -24,7 +26,16 @@ The owner works only from an iPhone, so keep explanations short and never requir
 
 The planned move to the owner's server and the AI briefing are described in `docs/plan.md`.
 
+## Two ways it is hosted
+
+- **Docker** (`.github/workflows/image.yml` builds `ghcr.io/alarie/mycast`): built with
+  `APP_TARGET=server`, shows the whole feed and looks audio up when an article is ticked.
+- **GitHub Pages**: described above. To be removed once the server runs.
+`__SERVER__` tells them apart in the app.
+
 ## Commands
+
+- `npm run build:server && npm start`: the server version on port 8080.
 
 - `npm run check`: tests and build. Must pass before pushing.
 - `npm run articles`: collect articles; needs access to the news sites, which cloud sessions may

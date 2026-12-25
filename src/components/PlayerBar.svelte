@@ -14,11 +14,13 @@
   );
 </script>
 
-{#if player.current}
+{#if player.current || player.message}
   <section aria-label="Player">
     {#if player.message}<p class="message" role="status">{player.message}</p>{/if}
 
-    {#if !player.started}
+    {#if !player.current}
+      <button class="dismiss" onclick={() => (player.message = '')}>OK</button>
+    {:else if !player.started}
       <div class="start">
         <button class="clear" onclick={() => player.clear()}>Clear</button>
         <button class="play-all" onclick={() => player.play()}>
@@ -84,6 +86,13 @@
   .message {
     padding-bottom: 10px;
     font-size: 0.875rem;
+  }
+  .dismiss {
+    width: 100%;
+    min-height: 44px;
+    border-radius: 22px;
+    background: var(--bg);
+    font-weight: 600;
   }
   .start {
     display: flex;

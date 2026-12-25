@@ -1,6 +1,6 @@
 # Plan: own server, audio on demand, morning briefing
 
-Status: agreed direction for part 1, proposal for part 2. Nothing here is built yet.
+Status: part 1 is built (`server/`), waiting to run on the owner's server. Part 2 is a proposal.
 
 ## 1. Own server
 
@@ -50,5 +50,4 @@ If the job is run elsewhere, it sends the same JSON to `POST /api/briefing` with
 
 ## Open
 
-- What the server runs (system, Node or Docker, domain with HTTPS).
 - Which AI and text-to-speech providers. API use is billed separately from a chat subscription.

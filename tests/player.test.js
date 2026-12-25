@@ -85,3 +85,28 @@ test('a refresh drops vanished articles but not the one playing', () => {
   expect(player.queue).toEqual(['a']);
   expect(player.current.id).toBe('a');
 });
+
+test('looks up audio when ticked and drops articles without any', async () => {
+  const answers = { a: { audioUrl: 'https://x/a.mp3' }, b: { audioUrl: null }, c: { audioUrl: 'https://x/c.mp3' } };
+  player.findAudio = vi.fn(async (id) => answers[id]);
+  player.setArticles(['a', 'b', 'c'].map((id) => ({ id, title: id, audioUrl: null })));
+  for (const id of ['b', 'a', 'c']) player.toggle(id);
+  player.play(); // pressed before anything is found
+  expect(player.playing).toBe(false);
+  await vi.waitFor(() => expect(player.audio.src).toBe('https://x/a.mp3'));
+  expect(player.queue).toEqual(['a', 'c']);
+  player.audio.emit('ended'); // must continue at once: already looked up
+  expect(player.audio.src).toBe('https://x/c.mp3');
+  expect(player.findAudio).toHaveBeenCalledTimes(3);
+});
+
+test('a failed lookup keeps the article ticked and play tries again', async () => {
+  player.findAudio = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ audioUrl: 'https://x/a.mp3' });
+  player.setArticles([{ id: 'a', title: 'a', audioUrl: null }]);
+  player.toggle('a');
+  player.play();
+  await vi.waitFor(() => expect(player.message).toMatch(/could not be found/));
+  expect(player.queue).toEqual(['a']);
+  player.play();
+  await vi.waitFor(() => expect(player.playing).toBe(true));
+});
