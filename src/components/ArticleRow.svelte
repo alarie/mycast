@@ -2,6 +2,13 @@
   import { ago, minutes } from '../lib/format.js';
 
   let { article, position, heard, playing, ontoggle } = $props();
+  // Set by findAudio() in scripts/lib/parse.mjs. 'link' is the least certain.
+  const FOUND = {
+    feed: 'from the RSS feed',
+    metadata: 'from page data',
+    player: 'from the page’s player',
+    link: 'from a link in the page (may not match)',
+  };
   const ticked = $derived(position > 0);
 </script>
 
@@ -17,6 +24,7 @@
           ? ` · ${minutes(article.duration)}`
           : ''}
       </span>
+      {#if FOUND[article.audioFrom]}<span class="meta">Audio {FOUND[article.audioFrom]}</span>{/if}
     </span>
   </button>
   <a href={article.url} target="_blank" rel="noopener" aria-label={`Read “${article.title}”`}>Read</a>

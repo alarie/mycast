@@ -45,6 +45,7 @@ export function parseFeed(source, body) {
         published: (Number.isNaN(published.getTime()) ? new Date() : published).toISOString(),
         image: ofType('image/'),
         audioUrl: ofType('audio/'),
+        audioFrom: ofType('audio/') ? 'feed' : null,
         duration: null,
       },
     ];
@@ -68,14 +69,19 @@ function* objects(node) {
 
 // Finds the read-aloud recording in an article page. Tried in order of
 // reliability: JSON-LD metadata, <audio> tags, any link to an audio file.
+// `audioFrom` records which one worked; the app shows it (ArticleRow.svelte).
 export function findAudio(html, pageUrl) {
-  const result = (url, duration = null) => ({ audioUrl: new URL(url, pageUrl).href, duration });
+  const result = (audioFrom, url, duration = null) => ({
+    audioUrl: new URL(url, pageUrl).href,
+    audioFrom,
+    duration,
+  });
 
   for (const [, json] of html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)) {
     try {
       for (const node of objects(JSON.parse(json))) {
         if ([node['@type']].flat().includes('AudioObject') && node.contentUrl) {
-          return result(node.contentUrl, seconds(node.duration));
+          return result('metadata', node.contentUrl, seconds(node.duration));
         }
       }
     } catch {
@@ -85,13 +91,13 @@ export function findAudio(html, pageUrl) {
 
   for (const [block] of html.matchAll(/<audio\b[\s\S]*?(?:<\/audio>|$)/gi)) {
     const src = /\ssrc=["']([^"']+)["']/i.exec(block)?.[1];
-    if (src) return result(decode(src));
+    if (src) return result('player', decode(src));
   }
 
   // Embedded player settings may escape slashes as \/ or \u002F.
   const plain = decode(html).replace(/\\u002f/gi, '/').replace(/\\\//g, '/');
   const link = plain.match(/https?:\/\/[^\s"'<>\\]+/g)?.find((url) => AUDIO_FILE.test(url));
-  return link ? result(link) : null;
+  return link ? result('link', link) : null;
 }
 
 // Short excerpts for the Actions log, to show how a page embeds its audio when

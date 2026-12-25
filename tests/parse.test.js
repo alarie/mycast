@@ -32,17 +32,17 @@ test('rejects something that is not a feed', () => {
 test('finds audio in JSON-LD, with its length', () => {
   const html = `<script type="application/ld+json">{"@graph":[{"@type":"NewsArticle","audio":
     {"@type":"AudioObject","contentUrl":"https://cdn.example/1.mp3","duration":"PT3M20S"}}]}</script>`;
-  expect(findAudio(html, page)).toEqual({ audioUrl: 'https://cdn.example/1.mp3', duration: 200 });
+  expect(findAudio(html, page)).toEqual({ audioUrl: 'https://cdn.example/1.mp3', audioFrom: 'metadata', duration: 200 });
 });
 
 test('finds audio in an audio tag', () => {
   const html = '<audio controls><source src="/audio/1?a=1&amp;b=2" type="audio/mpeg"></audio>';
-  expect(findAudio(html, page).audioUrl).toBe('https://news.example/audio/1?a=1&b=2');
+  expect(findAudio(html, page)).toMatchObject({ audioUrl: 'https://news.example/audio/1?a=1&b=2', audioFrom: 'player' });
 });
 
 test('finds audio in escaped player settings', () => {
   const html = String.raw`<div data-config="{&quot;src&quot;:&quot;https:\/\/cdn.example\/1.mp3?v=2&quot;}">`;
-  expect(findAudio(html, page).audioUrl).toBe('https://cdn.example/1.mp3?v=2');
+  expect(findAudio(html, page)).toMatchObject({ audioUrl: 'https://cdn.example/1.mp3?v=2', audioFrom: 'link' });
 });
 
 test('reports no audio when there is none', () => {

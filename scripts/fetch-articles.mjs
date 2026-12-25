@@ -45,7 +45,12 @@ for (const source of sources) {
     console.log(`${source.name}: ${items.length} articles in the feed`);
     for (const item of items) {
       const old = known.get(item.id);
-      known.set(item.id, old ? { ...item, audioUrl: old.audioUrl, duration: old.duration, checked: old.checked } : item);
+      if (old?.audioFrom) {
+        const { audioUrl, audioFrom, duration } = old;
+        Object.assign(item, { audioUrl, audioFrom, duration });
+      }
+      // Entries saved before audioFrom existed are looked up again.
+      known.set(item.id, { ...item, checked: old?.checked && !(old.audioUrl && !old.audioFrom) });
     }
   } catch (error) {
     warn(`${source.name}: feed failed (${error.message}), keeping its previous articles`);
@@ -85,6 +90,12 @@ await Promise.all(Array.from({ length: PARALLEL }, worker));
 
 const playable = articles.filter((article) => article.audioUrl).length;
 console.log(`${todo.length} pages checked, ${failed} failed. ${playable} of ${articles.length} articles have audio.`);
+for (const how of ['feed', 'metadata', 'player', 'link']) {
+  const found = articles.filter((article) => article.audioFrom === how);
+  if (found.length) console.log(`  ${how}: ${found.length}, e.g. ${found[0].url} -> ${found[0].audioUrl}`);
+}
+const different = new Set(articles.flatMap((article) => article.audioUrl ?? [])).size;
+if (different < playable) warn(`${playable} articles share ${different} recordings, so some audio does not match its article`);
 if (articles.length && !playable) warn('No article has audio. See "Mentions of audio" in this log, then adjust findAudio() in scripts/lib/parse.mjs');
 
 // Never fails the deployment: app changes should go live even if a source is down.
