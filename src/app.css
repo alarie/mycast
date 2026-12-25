@@ -35,6 +35,8 @@ html {
   color: var(--ink);
   font-family: -apple-system, system-ui, sans-serif;
   -webkit-text-size-adjust: 100%;
+  /* src/lib/scroll.js does this, because not every Safari can. */
+  overflow-anchor: none;
 }
 
 body {

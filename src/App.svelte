@@ -2,6 +2,7 @@
   import { articles } from './lib/articles.svelte.js';
   import { player } from './lib/player.svelte.js';
   import { ago } from './lib/format.js';
+  import { keepScrollPosition } from './lib/scroll.js';
   import ArticleRow from './components/ArticleRow.svelte';
   import PlayerBar from './components/PlayerBar.svelte';
 
@@ -20,9 +21,18 @@
   const visible = $derived(
     articles.all.filter((article) => {
       if (active === WAITING) return waitingIds.includes(article.id);
+      // Waiting articles leave the other lists, once their note has been shown.
+      if (waitingIds.includes(article.id) && !player.announcing.includes(article.id)) return false;
       return active === ALL || article.section === active;
     }),
   );
+
+  let shown;
+  $effect.pre(() => {
+    const ids = visible.map(({ id }) => id);
+    if (shown === active) keepScrollPosition(ids);
+    shown = active;
+  });
 
   articles.refresh();
 
@@ -68,18 +78,22 @@
   {:else if !visible.length}
     <p class="notice">No articles right now.</p>
   {:else}
-    <ul>
-      {#each visible as article (article.id)}
-        <ArticleRow
-          {article}
-          position={player.queue.indexOf(article.id) + 1}
-          waiting={waitingIds.includes(article.id)}
-          heard={player.heard.includes(article.id)}
-          playing={player.started && player.queue[0] === article.id}
-          ontoggle={() => player.toggle(article.id)}
-        />
-      {/each}
-    </ul>
+    <!-- A new list per section, so that switching does not animate every row. -->
+    {#key active}
+      <ul>
+        {#each visible as article (article.id)}
+          <ArticleRow
+            {article}
+            position={player.queue.indexOf(article.id) + 1}
+            waiting={waitingIds.includes(article.id)}
+            announce={active !== WAITING && waitingIds.includes(article.id)}
+            heard={player.heard.includes(article.id)}
+            playing={player.started && player.queue[0] === article.id}
+            ontoggle={() => player.toggle(article.id)}
+          />
+        {/each}
+      </ul>
+    {/key}
   {/if}
   <p class="version">Version {__APP_VERSION__}</p>
 </main>

@@ -37,7 +37,8 @@ The planned move to the owner's server and the AI briefing are described in `doc
 
 A ticked article without audio moves to `player.waiting`. The app asks the server again every 5
 minutes while it is open and on return to it, appends the article to the queue once it has audio, and
-gives up after an hour.
+gives up after an hour. Its row shows a note for a few seconds, then leaves the list until the wait
+is over. `src/lib/scroll.js` keeps the scroll position when rows above come or go.
 
 ## Commands
 

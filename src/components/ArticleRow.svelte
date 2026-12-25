@@ -1,7 +1,9 @@
 <script>
+  import { fade } from 'svelte/transition';
   import { ago, minutes } from '../lib/format.js';
+  import { rowSlide } from '../lib/scroll.js';
 
-  let { article, position, waiting, heard, playing, ontoggle } = $props();
+  let { article, position, waiting, announce, heard, playing, ontoggle } = $props();
   // Set by findAudio() in scripts/lib/parse.mjs. 'link' is the least certain.
   const FOUND = {
     feed: 'from the RSS feed',
@@ -12,29 +14,64 @@
   const ticked = $derived(position > 0);
 </script>
 
-<li class={{ heard, playing }}>
-  <button class="row" role="checkbox" aria-checked={waiting ? 'mixed' : ticked} onclick={ontoggle}>
-    <!-- The number is the place in the queue. -->
-    <span class={['tick', { ticked, waiting }]} aria-hidden="true">{ticked ? position : waiting ? '…' : ''}</span>
-    <span class="text">
-      {#if article.kicker}<span class="kicker">{article.kicker}</span>{/if}
-      <span class="title">{article.title}</span>
-      <span class="meta">
-        {playing ? 'Playing · ' : heard ? 'Heard · ' : ''}{waiting ? 'Waiting for audio · ' : ''}{ago(article.published)}{article.duration
-          ? ` · ${minutes(article.duration)}`
-          : ''}
+<li class={{ heard, playing }} data-id={article.id} transition:rowSlide>
+  <!-- Stays in place under the note, so the row keeps its height. -->
+  <div class={['article', { replaced: announce }]} inert={announce}>
+    <button class="row" role="checkbox" aria-checked={waiting ? 'mixed' : ticked} onclick={ontoggle}>
+      <!-- The number is the place in the queue. -->
+      <span class={['tick', { ticked, waiting }]} aria-hidden="true">{ticked ? position : waiting ? '…' : ''}</span>
+      <span class="text">
+        {#if article.kicker}<span class="kicker">{article.kicker}</span>{/if}
+        <span class="title">{article.title}</span>
+        <span class="meta">
+          {playing ? 'Playing · ' : heard ? 'Heard · ' : ''}{waiting ? 'Waiting for audio · ' : ''}{ago(article.published)}{article.duration
+            ? ` · ${minutes(article.duration)}`
+            : ''}
+        </span>
+        {#if FOUND[article.audioFrom]}<span class="meta">Audio {FOUND[article.audioFrom]}</span>{/if}
       </span>
-      {#if FOUND[article.audioFrom]}<span class="meta">Audio {FOUND[article.audioFrom]}</span>{/if}
-    </span>
-  </button>
-  <a href={article.url} target="_blank" rel="noopener" aria-label={`Read “${article.title}”`}>Read</a>
+    </button>
+    <a href={article.url} target="_blank" rel="noopener" aria-label={`Read “${article.title}”`}>Read</a>
+  </div>
+  {#if announce}
+    <p class="note" role="status" in:fade={{ duration: 250, delay: 150 }}>
+      <strong>No audio yet</strong>
+      <span>It will be added to the end of your playlist once it is available.</span>
+    </p>
+  {/if}
 </li>
 
 <style>
   li {
+    display: grid;
+    border-bottom: 1px solid var(--line);
+  }
+  .article,
+  .note {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+  .article {
     display: flex;
     align-items: stretch;
-    border-bottom: 1px solid var(--line);
+    transition: opacity 200ms;
+  }
+  .article.replaced {
+    opacity: 0;
+  }
+  .note {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    margin: 0;
+    padding: 8px var(--edge);
+    background: var(--surface);
+    font-size: 0.875rem;
+    line-height: 1.35;
+  }
+  .note strong {
+    color: var(--accent);
   }
   .row {
     flex: 1;

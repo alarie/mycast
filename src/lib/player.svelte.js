@@ -4,6 +4,7 @@ const SPEEDS = [1, 1.25, 1.5, 1.75, 2];
 const HEARD_LIMIT = 500;
 const WAIT_CHECK_MS = 5 * 60 * 1000;
 const WAIT_LIMIT_MS = 60 * 60 * 1000;
+const ANNOUNCE_MS = 4500;
 
 // Asks the server for an article's recording.
 async function askServer(id) {
@@ -17,6 +18,7 @@ async function askServer(id) {
 export class Player {
   queue = $state(load('queue', []));
   waiting = $state(load('waiting', [])); // { id, since, checked }: ticked, but no audio yet
+  announcing = $state([]); // ids that just moved to the waiting list; their row shows a note
   heard = $state(load('heard', []));
   speed = $state(load('speed', 1));
   playing = $state(false);
@@ -168,11 +170,15 @@ export class Player {
 
     const playNow = this.#playWhenFound && id === this.queue[0];
     if (found === false) {
+      this.message = '';
       if (playNow) this.#advance(true);
       else this.#setQueue(this.queue.filter((queued) => queued !== id));
       const now = Date.now();
       this.#setWaiting([...this.waiting, { id, since: now, checked: now }]);
-      this.message = `“${article.title}” has no audio yet. It is on the waiting list.`;
+      this.announcing = [...this.announcing, id];
+      setTimeout(() => {
+        this.announcing = this.announcing.filter((announced) => announced !== id);
+      }, ANNOUNCE_MS);
     } else if (playNow && found) {
       this.play();
     } else if (playNow) {
