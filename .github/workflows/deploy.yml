@@ -3,9 +3,8 @@ name: Deploy
 on:
   push:
     branches: [main]
-  schedule:
-    # Fresh articles, 05:00-22:59 UTC. Off the full hour, when GitHub is busiest.
-    - cron: '13,43 5-22 * * *'
+  # Run by hand to collect new articles. There is no schedule on purpose: the
+  # owner does not want the news site crawled automatically (docs/plan.md).
   workflow_dispatch:
 
 permissions:
@@ -37,6 +36,8 @@ jobs:
       - name: Collect articles
         run: npm run articles
         env:
+          # A code push republishes the current list without contacting news sites.
+          REUSE_LIST: ${{ github.event_name == 'push' }}
           SITE_URL: ${{ steps.pages.outputs.base_url }}
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5

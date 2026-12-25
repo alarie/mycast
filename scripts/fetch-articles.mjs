@@ -33,6 +33,19 @@ async function previousArticles() {
   }
 }
 
+async function publish(list) {
+  await mkdir('public', { recursive: true });
+  await writeFile('public/articles.json', JSON.stringify(list));
+}
+
+if (process.env.REUSE_LIST === 'true') {
+  // An error here stops the deployment, which keeps the current site and list.
+  const list = await (await get(`${process.env.SITE_URL.replace(/\/$/, '')}/articles.json`)).json();
+  await publish(list);
+  console.log(`Reused the published list (${list.articles.length} articles). No news site contacted.`);
+  process.exit(0);
+}
+
 const now = Date.now();
 const age = (article) => now - Date.parse(article.published);
 const known = new Map((await previousArticles()).map((article) => [article.id, article]));
@@ -99,8 +112,4 @@ if (different < playable) warn(`${playable} articles share ${different} recordin
 if (articles.length && !playable) warn('No article has audio. See "Mentions of audio" in this log, then adjust findAudio() in scripts/lib/parse.mjs');
 
 // Never fails the deployment: app changes should go live even if a source is down.
-await mkdir('public', { recursive: true });
-await writeFile(
-  'public/articles.json',
-  JSON.stringify({ updatedAt: working ? new Date(now).toISOString() : null, articles }),
-);
+await publish({ updatedAt: working ? new Date(now).toISOString() : null, articles });

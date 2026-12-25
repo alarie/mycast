@@ -9,7 +9,7 @@ import { VitePWA } from 'vite-plugin-pwa';
 const repo = process.env.GITHUB_REPOSITORY?.split('/')[1] ?? 'mycast';
 const base = `/${repo}/`;
 
-// The commit, never a timestamp: the site is rebuilt on a schedule for fresh
+// The commit, never a timestamp: the site is also rebuilt just for fresh
 // articles, and a build that differs each time would trigger an app update.
 function version() {
   try {

@@ -6,7 +6,8 @@ The owner works only from an iPhone, so keep explanations short and never requir
 
 ## How it works
 
-1. `.github/workflows/deploy.yml` runs on every push to `main` and about every 30 minutes by day.
+1. `.github/workflows/deploy.yml` runs on every push to `main` (keeps the current article list) and by
+   hand (collects new articles). Do not add a schedule: the owner does not want n-tv crawled.
 2. `scripts/fetch-articles.mjs` reads the feeds in `scripts/sources.mjs`, looks for each article's
    recording (`findAudio` in `scripts/lib/parse.mjs`) and writes `public/articles.json` (not committed).
    The previously deployed copy is its memory between runs.
@@ -21,6 +22,8 @@ The owner works only from an iPhone, so keep explanations short and never requir
 | Screens | `src/App.svelte`, `src/components/` |
 | Manifest, base path, caching | `vite.config.js` |
 
+The planned move to the owner's server and the AI briefing are described in `docs/plan.md`.
+
 ## Commands
 
 - `npm run check`: tests and build. Must pass before pushing.
@@ -32,8 +35,8 @@ The owner works only from an iPhone, so keep explanations short and never requir
 - Only `main` is deployed. Work on another branch goes live when it is merged.
 - Use one `<audio>` element and start the next article synchronously in its `ended` event.
   Otherwise iOS stops between articles on a locked phone.
-- Nothing in the build may vary between runs of the same commit (no timestamps), or every scheduled
-  run would look like an app update.
+- Nothing in the build may vary between runs of the same commit (no timestamps), or every
+  rebuild would look like an app update.
 - The site is public: no secrets, and no article text or audio files, only titles and links.
 - Design for a 390px wide screen, light and dark, touch targets of at least 44px, safe areas.
 - If the icon changes, regenerate the PNGs in `public/` from `favicon.svg`.
