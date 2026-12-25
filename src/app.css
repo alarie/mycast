@@ -1,0 +1,64 @@
+/* Colours and shared sizes live here; components only use these variables. */
+:root {
+  color-scheme: light dark;
+  --bg: #f3f5f1;
+  --surface: #e6eae3;
+  --ink: #14211b;
+  --muted: #55645c;
+  --line: #d5dbd2;
+  --control: #98a59d;
+  --accent: #0a6449;
+  --on-accent: #ffffff;
+  --edge: 18px;
+  --page: 640px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101613;
+    --surface: #1c2521;
+    --ink: #ebf1ed;
+    --muted: #9dada4;
+    --line: #2a3530;
+    --control: #5d6d65;
+    --accent: #74dbb0;
+    --on-accent: #06281c;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, system-ui, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  max-width: var(--page);
+  margin: 0 auto;
+  /* Room for the fixed player bar. */
+  padding-bottom: calc(env(safe-area-inset-bottom) + 190px);
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:active {
+  opacity: 0.6;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

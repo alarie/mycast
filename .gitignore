@@ -1,0 +1,4 @@
+node_modules/
+dist/
+public/articles.json
+.DS_Store
